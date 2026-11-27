@@ -1,0 +1,11 @@
+# Example company profile: a small IT services firm in Atlanta.
+# Eligibilities can be: small_business, 8a, wosb, edwosb, sdvosb, vosb, hubzone, indian, local_area
+
+[company]
+name = "Peachtree Data Systems (example)"
+naics = ["541511", "541512", "541519"]
+eligibilities = ["small_business"]
+keywords = ["data", "analytics", "cloud", "ai", "artificial intelligence", "software",
+            "machine learning", "database", "dashboard", "it support", "cybersecurity"]
+states = ["GA", "AL", "FL", "SC", "TN", "NC"]
+min_days_to_deadline = 10
