@@ -1,0 +1,45 @@
+[project]
+name = "rfp-agent"
+version = "0.1.0"
+description = "Find SAM.gov contract opportunities, score company fit, and answer FAR questions with a retrieval tool that can refuse."
+readme = "README.md"
+authors = [
+    { name = "Trivikram", email = "gsstrivikram18@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28.1",
+    "mcp>=1.0.0",
+]
+
+[project.scripts]
+rfp-agent = "rfp_agent.cli:main"
+rfp-agent-mcp = "rfp_agent.mcp_server:main"
+
+[build-system]
+requires = ["uv_build>=0.10.9,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+abstain-rag = { path = "../abstain-rag", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+far = [
+    "abstain-rag",
+]
+
+[tool.uv]
+default-groups = ["dev", "far"]

@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+.env.*
+data/raw/
+data/*.jsonl
+data/*.parquet
+runs/
+*.egg-info/
+.DS_Store
