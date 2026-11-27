@@ -41,6 +41,7 @@ def test_search_filters(box):
     assert [x["notice_id"] for x in box.search_opportunities(set_aside="SBA")["results"]] == ["a1"]
     assert [x["notice_id"] for x in box.search_opportunities(set_aside="none")["results"]] == ["a2"]
     assert {x["notice_id"] for x in box.search_opportunities(days=14)["results"]} == {"a1", "a2"}
+    assert {x["notice_id"] for x in box.search_opportunities(min_days_left=10)["results"]} == {"a1", "a3"}
 
 
 def test_search_validation(box):
@@ -48,6 +49,8 @@ def test_search_validation(box):
         box.search_opportunities(limit=500)
     with pytest.raises(ValueError):
         box.search_opportunities(days=-1)
+    with pytest.raises(ValueError):
+        box.search_opportunities(min_days_left=-1)
 
 
 def test_get_and_score(box):

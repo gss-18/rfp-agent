@@ -60,7 +60,7 @@ class Toolbox:
 
     # --- tools ---------------------------------------------------------------------------------
     def search_opportunities(self, query: str = "", naics: str = "", set_aside: str = "", days: int = 0,
-                             limit: int = 20) -> dict[str, Any]:
+                             limit: int = 20, min_days_left: int = 0) -> dict[str, Any]:
         """Search open notices.
 
         query: words that must all appear in the title, agency or description (case-insensitive).
@@ -68,17 +68,18 @@ class Toolbox:
         set_aside: an eligibility (small_business, 8a, wosb, sdvosb, hubzone, ...), a SAM code (SBA),
                    or "none" for full and open competition.
         days: only notices posted in the last N days (0 = any age).
+        min_days_left: only notices with at least this many days before the response deadline.
         """
-        days, limit = int(days), int(limit)
-        if days < 0 or not 1 <= limit <= MAX_LIMIT:
-            raise ValueError(f"days must be >= 0 and limit between 1 and {MAX_LIMIT}")
+        days, limit, min_days_left = int(days), int(limit), int(min_days_left)
+        if days < 0 or min_days_left < 0 or not 1 <= limit <= MAX_LIMIT:
+            raise ValueError(f"days and min_days_left must be >= 0 and limit between 1 and {MAX_LIMIT}")
         terms = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if t]
         prefixes = [n.strip() for n in (naics or "").split(",") if n.strip()]
         sa = (set_aside or "").strip().lower()
         cutoff = (self.now - timedelta(days=days)).date() if days else None
         hits: list[tuple[int, Opportunity]] = []
         for o in self.opportunities.values():
-            if not o.is_open(self.now):
+            if not o.is_open(self.now) or (o.days_to_deadline(self.now) or 0) < min_days_left:
                 continue
             if prefixes and not any(o.naics_code.startswith(p) for p in prefixes):
                 continue
@@ -107,7 +108,7 @@ class Toolbox:
 
     def score_opportunity(self, notice_id: str, profile_path: str) -> dict[str, Any]:
         o = self._find(notice_id)
-        profile = load_profile(self._safe_profile_path(profile_path))
+        profile = load_profile(self.resolve_profile_path(profile_path))
         result = score_fit(o, profile, self.now).to_dict()
         result["opportunity"] = o.summary()
         result["profile"] = profile.name
@@ -129,7 +130,7 @@ class Toolbox:
             raise KeyError(f"no open notice with id {notice_id} in the local store")
         return o
 
-    def _safe_profile_path(self, profile_path: str) -> Path:
+    def resolve_profile_path(self, profile_path: str) -> Path:
         """Resolve a profile path and refuse anything outside the allowed folders (no traversal)."""
         path = Path(profile_path).expanduser()
         if not path.is_absolute():
@@ -173,6 +174,7 @@ TOOL_SPECS: list[dict[str, Any]] = [
             "set_aside": {"type": "string", "description": "small_business, 8a, wosb, sdvosb, hubzone, or none"},
             "days": {"type": "integer", "description": "posted in the last N days; 0 = any"},
             "limit": {"type": "integer", "description": "max results (1-50)"},
+            "min_days_left": {"type": "integer", "description": "at least N days before the response deadline"},
         }}}},
     {"type": "function", "function": {
         "name": "get_opportunity",

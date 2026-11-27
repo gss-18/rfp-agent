@@ -22,11 +22,12 @@ def build_server(toolbox: Toolbox | None = None) -> MCPServer:
 
     @server.tool()
     def search_opportunities(query: str = "", naics: str = "", set_aside: str = "", days: int = 0,
-                             limit: int = 20) -> dict[str, Any]:
+                             limit: int = 20, min_days_left: int = 0) -> dict[str, Any]:
         """Search open SAM.gov notices. query: words that must appear; naics: comma-separated codes or
-        prefixes; set_aside: small_business, 8a, wosb, sdvosb, hubzone, or none; days: posted in last N days."""
+        prefixes; set_aside: small_business, 8a, wosb, sdvosb, hubzone, or none; days: posted in last N days;
+        min_days_left: at least N days before the response deadline."""
         return box.call("search_opportunities", {"query": query, "naics": naics, "set_aside": set_aside,
-                                                 "days": days, "limit": limit})
+                                                 "days": days, "limit": limit, "min_days_left": min_days_left})
 
     @server.tool()
     def get_opportunity(notice_id: str) -> dict[str, Any]:
