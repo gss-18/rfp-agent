@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      # abstain-rag (the FAR retriever) is a local path dependency in the "far" group.
+      # CI does not have it, so skip that group. FAR tests skip themselves when it is missing.
+      - name: Install
+        run: uv sync --frozen --no-group far
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Test
+        run: uv run --no-sync pytest -q
+      - name: Evals (offline, no FAR index)
+        run: uv run --no-sync rfp-agent eval --no-far
