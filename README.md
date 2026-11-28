@@ -11,6 +11,8 @@ also drive them with a free local model to write a go/no-go brief.
 ![MCP](https://img.shields.io/badge/MCP-server-5b5bd6)
 ![Ollama](https://img.shields.io/badge/LLM-Ollama%20(local)-1f2328)
 ![Ruff](https://img.shields.io/badge/lint-ruff-261230)
+[![release](https://img.shields.io/github/v/release/gss-18/rfp-agent)](https://github.com/gss-18/rfp-agent/releases)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **[Project page →](https://gss-18.github.io/rfp-agent/site/)**
 
@@ -330,6 +332,15 @@ GitHub Actions runs ruff, pytest and the offline evals on every push, without th
 - **The evals are small** (19 cases) and grade tool names, not arguments.
 - **The model-written summary can be wrong.** Check it against the tables.
 - Not legal or bidding advice: the FAR tool returns sections to read, not interpretations.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Trivikram Sridevi
 
 ## Data
 
