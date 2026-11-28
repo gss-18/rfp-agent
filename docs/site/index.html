@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rfp-agent · find federal contracts worth bidding on</title>
+<meta name="description" content="An open-source agent that pulls SAM.gov notices, scores each one for your company, and checks the FAR, refusing when the FAR does not cover the question.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0c0f14; --bg-2: #11161d; --panel: #151b23; --panel-2: #1a212b; --line: #263040; --line-2: #33405280;
+  --ink: #e9edf2; --ink-2: #aab4c0; --ink-3: #7a8594;
+  --accent: #5cd3a0; --accent-ink: #062016; --gold: #e2b65b; --warn: #e2b65b; --stop: #f0786e;
+  --dot: #ffffff10; --glow: #5cd3a022;
+  --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --sans: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f6f4ee; --bg-2: #efece4; --panel: #ffffff; --panel-2: #f7f5f0; --line: #ddd8cc; --line-2: #cfc8b880;
+    --ink: #151a21; --ink-2: #49525e; --ink-3: #6f7883;
+    --accent: #12865a; --accent-ink: #ffffff; --gold: #9a6a12; --warn: #9a6a12; --stop: #b8382e;
+    --dot: #00000012; --glow: #12865a1a; color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f6f4ee; --bg-2: #efece4; --panel: #ffffff; --panel-2: #f7f5f0; --line: #ddd8cc; --line-2: #cfc8b880;
+  --ink: #151a21; --ink-2: #49525e; --ink-3: #6f7883;
+  --accent: #12865a; --accent-ink: #ffffff; --gold: #9a6a12; --warn: #9a6a12; --stop: #b8382e;
+  --dot: #00000012; --glow: #12865a1a; color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+code, pre, .mono { font-family: var(--mono); }
+.wrap { max-width: 1140px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+
+/* nav */
+nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--bg) 82%, transparent); border-bottom: 1px solid var(--line); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--serif); font-size: 22px; white-space: nowrap; }
+.brand .mark { width: 30px; height: 30px; border-radius: 7px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font: 600 13px/1 var(--mono); letter-spacing: -.5px; }
+.brand em { color: var(--accent); font-style: italic; }
+.navlinks { display: flex; gap: 22px; font-size: 14px; color: var(--ink-2); }
+.navlinks a { text-decoration: none; } .navlinks a:hover { color: var(--ink); }
+.gh { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; text-decoration: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink-2); }
+.gh:hover { color: var(--ink); border-color: var(--ink-3); }
+
+/* hero */
+.hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); background:
+  radial-gradient(1000px 500px at 78% 30%, var(--glow), transparent 60%),
+  radial-gradient(circle, var(--dot) 1px, transparent 1.2px) 0 0 / 22px 22px; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 48px; align-items: center; padding-block: 84px 72px; }
+h1 { font: 400 clamp(44px, 6.4vw, 78px)/1.02 var(--serif); letter-spacing: -.5px; margin: 0 0 22px; }
+h1 em, h2 em { font-style: italic; color: var(--accent); }
+h1 .soft { color: var(--ink-3); }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 36em; margin: 0 0 28px; }
+.ctas { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; font-weight: 500; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:not(.primary):hover { border-color: var(--ink-3); }
+.fine { font-size: 13px; color: var(--ink-3); margin-top: 14px; }
+
+/* seal */
+.seal-stage { position: relative; display: grid; place-items: center; min-height: 440px; }
+.seal { width: min(420px, 90%); aspect-ratio: 1; }
+.seal .ring-text { font: 500 11.5px var(--mono); letter-spacing: 3.2px; fill: var(--ink-3); text-transform: uppercase; }
+.seal .rot { transform-origin: 200px 200px; animation: spin 60s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.stamp { position: absolute; font: 600 14px/1 var(--mono); letter-spacing: 2px; padding: 8px 12px; border: 2px solid currentColor; border-radius: 6px; transform: rotate(-8deg); background: var(--bg); }
+.stamp.go { color: var(--accent); top: 14%; right: 6%; }
+.stamp.review { color: var(--warn); bottom: 20%; left: 2%; transform: rotate(6deg); }
+.stamp.no { color: var(--stop); bottom: 8%; right: 14%; transform: rotate(-3deg); }
+
+/* terminal */
+.term { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 30px 80px -40px #000a; }
+.term-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel-2); font: 12.5px var(--mono); color: var(--ink-3); }
+.dots { display: flex; gap: 6px; } .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: block; }
+.term-body { padding: 18px 20px; font: 13.5px/1.75 var(--mono); color: var(--ink-2); overflow-x: auto; }
+.term-body .cmd { color: var(--ink); } .term-body .ok { color: var(--accent); } .term-body .warn { color: var(--warn); } .term-body .bad { color: var(--stop); } .term-body .dim { color: var(--ink-3); }
+.line { white-space: pre; opacity: 1; transition: opacity .25s; }
+.js .line.hidden { opacity: 0; }
+
+/* section scaffolding */
+section { padding-block: 96px; border-bottom: 1px solid var(--line); }
+section.alt { background: var(--bg-2); }
+.eyebrow { font: 500 12.5px var(--mono); letter-spacing: 2px; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+h2 { font: 400 clamp(34px, 4.4vw, 54px)/1.08 var(--serif); margin: 0 0 18px; letter-spacing: -.3px; }
+.center { text-align: center; } .center .lede { margin-inline: auto; }
+.lede.small { font-size: 16.5px; }
+
+/* stats strip */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-top: 44px; }
+.stat { padding: 24px 22px; border-right: 1px solid var(--line); background: var(--panel); }
+.stat:last-child { border-right: 0; }
+.stat b { display: block; font: 400 44px/1 var(--serif); margin-bottom: 8px; }
+.stat span { font-size: 14px; color: var(--ink-2); }
+
+/* describe */
+.describe { max-width: 860px; margin: 40px auto 0; }
+.describe .term-body { font: 16px/1.75 var(--sans); color: var(--ink-2); white-space: normal; padding: 26px 30px; }
+.describe .term-body b { color: var(--ink); font-weight: 500; }
+.describe .term-body .hl { color: var(--accent); }
+
+/* features */
+.feature { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; }
+.feature + .feature { margin-top: 96px; }
+.feature.flip { grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); }
+.feature.flip > :first-child { order: 2; }
+.feature h3 { font: 400 clamp(28px, 3.2vw, 40px)/1.1 var(--serif); margin: 0 0 14px; }
+.feature p { color: var(--ink-2); margin: 0 0 14px; }
+.feature ul { margin: 0; padding-left: 18px; color: var(--ink-2); } .feature li { margin: 6px 0; }
+.chip { display: inline-block; font: 500 12px var(--mono); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink-2); margin: 0 6px 6px 0; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px var(--mono); letter-spacing: 1px; text-transform: uppercase; color: var(--ink-3); }
+td.num, th.num { text-align: right; font-family: var(--mono); }
+.tbl { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+.tbl table { min-width: 520px; }
+.score { font: 600 13px var(--mono); padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.tag { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--ink-3); white-space: nowrap; }
+
+/* two cards */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+.card h4 { margin: 0 0 6px; font: 500 15px var(--sans); }
+.card .q { font: 400 21px/1.3 var(--serif); margin: 4px 0 14px; }
+.verdict { display: inline-flex; gap: 8px; align-items: center; font: 600 12.5px var(--mono); letter-spacing: 1px; padding: 5px 10px; border-radius: 6px; border: 1.5px solid currentColor; margin-bottom: 12px; }
+.verdict.ok { color: var(--accent); } .verdict.no { color: var(--stop); }
+.card ol { margin: 0; padding-left: 20px; font: 13px/1.8 var(--mono); color: var(--ink-2); }
+.card .why { font-size: 14px; color: var(--ink-2); margin: 10px 0 0; }
+
+pre.code { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; font-size: 13.5px; line-height: 1.7; color: var(--ink-2); overflow-x: auto; margin: 0; }
+pre.code .c { color: var(--ink-3); } pre.code .k { color: var(--accent); }
+
+/* honest */
+.honest { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 40px; }
+.fail { border-left: 3px solid var(--stop); }
+.win { border-left: 3px solid var(--accent); }
+.fail h4, .win h4 { font: 400 22px/1.2 var(--serif); margin-bottom: 10px; }
+.card p { color: var(--ink-2); margin: 0 0 10px; font-size: 15px; }
+
+/* quick start */
+.copyrow { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 18px; max-width: 640px; margin: 28px auto 0; }
+.copyrow code { flex: 1; font-size: 14px; color: var(--ink); overflow-x: auto; white-space: nowrap; }
+.copybtn { font: 500 13px var(--mono); padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-2); cursor: pointer; }
+.copybtn:hover { color: var(--ink); }
+
+/* faq */
+.faq { max-width: 820px; margin: 36px auto 0; }
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+summary { cursor: pointer; font: 400 23px/1.3 var(--serif); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font: 400 22px var(--mono); color: var(--ink-3); }
+details[open] summary::after { content: "−"; }
+details p { color: var(--ink-2); margin: 12px 0 0; }
+
+footer { padding-block: 44px 56px; color: var(--ink-3); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 18px; }
+footer a { color: var(--ink-2); }
+
+@media (max-width: 900px) {
+  .hero .wrap, .feature, .honest, .pair { grid-template-columns: minmax(0, 1fr); }
+  .feature.flip > :first-child { order: 0; }
+  .seal-stage { min-height: 320px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat:nth-child(2) { border-right: 0; } .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .navlinks { display: none; }
+  section { padding-block: 72px; }
+}
+@media (max-width: 520px) { .brand .long { display: none; } .stats { grid-template-columns: minmax(0, 1fr); } .stat { border-right: 0; border-bottom: 1px solid var(--line); } }
+@media (prefers-reduced-motion: reduce) { .seal .rot { animation: none; } .js .line.hidden { opacity: 1; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="mark">rfp</span><span>rfp-agent<span class="long">, <em>find contracts worth bidding on</em></span></span></a>
+    <div class="navlinks"><a href="#how">How it works</a><a href="#far">FAR check</a><a href="#results">Results</a><a href="#faq">FAQ</a></div>
+    <a class="gh" href="https://github.com/gss-18/rfp-agent"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.08-2.7-1.08-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>GitHub</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1>Ten thousand notices.<br><span class="soft">Five worth</span> <em>your week.</em></h1>
+      <p class="lede">rfp-agent pulls open federal contract notices from SAM.gov, scores every one for your company with plain reasons, and checks the FAR before it says anything about the rules. When the FAR doesn't cover a question, it says so.</p>
+      <div class="ctas">
+        <a class="btn primary" href="#start">Run it locally</a>
+        <a class="btn" href="https://github.com/gss-18/rfp-agent">View the code</a>
+      </div>
+      <p class="fine">Open source · runs on your machine · free local models via Ollama · plugs into any MCP client</p>
+    </div>
+    <div class="seal-stage" aria-hidden="true">
+      <svg class="seal" viewBox="0 0 400 400">
+        <defs>
+          <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="4.5" cy="4.5" r="1.6" fill="var(--accent)" opacity=".55"/></pattern>
+          <radialGradient id="fade" cx="50%" cy="50%" r="50%"><stop offset="55%" stop-color="#fff"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
+          <mask id="m"><circle cx="200" cy="200" r="130" fill="url(#fade)"/></mask>
+          <path id="ring" d="M200,200 m-160,0 a160,160 0 1,1 320,0 a160,160 0 1,1 -320,0"/>
+        </defs>
+        <circle cx="200" cy="200" r="178" fill="none" stroke="var(--line)" stroke-width="1"/>
+        <circle cx="200" cy="200" r="142" fill="none" stroke="var(--line)" stroke-width="1"/>
+        <g class="rot"><text class="ring-text"><textPath href="#ring">find · score · check the FAR · refuse when unsure · find · score · check the FAR · refuse when unsure ·</textPath></text></g>
+        <rect x="70" y="70" width="260" height="260" fill="url(#dots)" mask="url(#m)"/>
+        <text x="200" y="192" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-size="56" fill="var(--ink)">77<tspan font-size="24" fill="var(--ink-3)">/100</tspan></text>
+        <text x="200" y="226" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" letter-spacing="2" fill="var(--ink-3)">FIT SCORE · NAICS 541519</text>
+      </svg>
+      <span class="stamp go">GO</span>
+      <span class="stamp review">REVIEW</span>
+      <span class="stamp no">NO-GO</span>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap center">
+    <p class="eyebrow">What it does</p>
+    <h2>One agent, <em>three jobs.</em></h2>
+    <div class="stats">
+      <div class="stat"><b>15,171</b><span>open notices pulled from SAM.gov</span></div>
+      <div class="stat"><b>4,398</b><span>repeats removed: amendments of the same solicitation</span></div>
+      <div class="stat"><b>0-100</b><span>fit score per notice, five parts, each with a reason</span></div>
+      <div class="stat"><b>0.711</b><span>calibrated floor: below it, the FAR tool refuses</span></div>
+    </div>
+    <div class="describe term">
+      <div class="term-bar"><span class="dots"><i></i><i></i><i></i></span><span>&gt;_ rfp-agent --describe</span></div>
+      <div class="term-body">
+        rfp-agent helps a <b>small company find US federal contracts worth bidding on</b>. It loads open notices from SAM.gov (the public daily extract needs no key), removes repeats of the same opportunity, and scores each notice against a company profile: <b>NAICS codes, set-aside eligibility, keywords, deadline and place</b>. It looks up the <b>Federal Acquisition Regulation</b> with dense retrieval and two calibrated gates, and returns evidence only: <span class="hl">no generated legal advice</span>, <span class="hl">a refusal when the FAR does not cover it</span>. The tools run as an <b>MCP server</b>, so Claude Desktop, Claude Code or any MCP client can use them; a small agent loop can also drive them with a local model to write a go/no-go brief.
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="how">
+  <div class="wrap">
+    <div class="feature">
+      <div>
+        <p class="eyebrow">01 · Find</p>
+        <h3>Every open notice, <em>once.</em></h3>
+        <p>Agencies post the same opportunity again with every amendment: new notice id, same solicitation number. rfp-agent groups notices by department and solicitation number and keeps the newest.</p>
+        <ul>
+          <li><b>15,171 → 10,773</b> notices; the largest group is GSA's Multiple Award Schedule, posted 60 times.</li>
+          <li>Two sources: the public daily CSV (no key) and the SAM.gov API, with every response cached and a daily call budget.</li>
+          <li>Known limit, stated plainly: an agency that reuses one number for different work loses all but the newest notice.</li>
+        </ul>
+      </div>
+      <div class="term">
+        <div class="term-bar"><span class="dots"><i></i><i></i><i></i></span><span>search --profile atlanta_it_profile.toml --min-days-left 10</span></div>
+        <div class="term-body" id="run">
+          <div class="line cmd">$ rfp-agent search --profile examples/atlanta_it_profile.toml</div>
+          <div class="line dim">  4,360 open notices with 10+ days left · ranked by fit</div>
+          <div class="line"> </div>
+          <div class="line"><span class="ok">  77</span>  Help Desk IT Support Services Bridge     <span class="dim">EPA · special</span></div>
+          <div class="line"><span class="ok">  77</span>  Utilization Management Software          <span class="dim">VA · sources sought</span></div>
+          <div class="line"><span class="ok">  75</span>  NILE ISS 6 Engineering Services          <span class="dim">Navy · small biz</span></div>
+          <div class="line"><span class="ok">  75</span>  Fountainhead                             <span class="dim">DOJ · small biz</span></div>
+          <div class="line"><span class="ok">  74</span>  IT Support Services (ITSS)               <span class="dim">DHS · presol.</span></div>
+          <div class="line"> </div>
+          <div class="line cmd">$ rfp-agent far "per diem rate for lodging in Atlanta?"</div>
+          <div class="line"><span class="bad">  refused</span>  <span class="dim">0.620 &lt; floor 0.711 · FAR doesn't cover it</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature flip">
+      <div>
+        <p class="eyebrow">02 · Score</p>
+        <h3>A number you can <em>argue with.</em></h3>
+        <p>The fit score is rules, not a model: five weighted parts, each with a written reason, so a business-development lead can see why a notice ranks where it does and disagree with a specific weight.</p>
+        <p>The brief turns scores into <b>GO</b> (70+), <b>REVIEW</b> (40-69) or <b>NO-GO</b>, and never says GO for an ineligible set-aside, an impossible deadline, or a sole-source notice.</p>
+      </div>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Part</th><th class="num">Max</th><th>Rule</th><th class="num">VA</th></tr></thead>
+          <tbody>
+            <tr><td>NAICS</td><td class="num">35</td><td>exact 35 · same group 20</td><td class="num">35</td></tr>
+            <tr><td>Set-aside</td><td class="num">25</td><td>held 25 · open 15 · lacking caps total at 10</td><td class="num">15</td></tr>
+            <tr><td>Keywords</td><td class="num">20</td><td>2+ in title 20 · 1 in title 12 · text 6</td><td class="num">12</td></tr>
+            <tr><td>Deadline</td><td class="num">10</td><td>enough days 10 · at least half 5</td><td class="num">10</td></tr>
+            <tr><td>Place</td><td class="num">10</td><td>target state 10 · none 5 · other 2</td><td class="num">5</td></tr>
+            <tr><td><b>Total</b></td><td class="num">100</td><td class="mono" style="color:var(--ink-3);font-size:12.5px">"NAICS 541519 is one of the firm's codes" · "title keyword: software" · "14 days to respond (need 10)"</td><td class="num"><span class="score">77</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="far">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">03 · Check the FAR</p>
+      <h2>It knows when to <em>say no.</em></h2>
+      <p class="lede small">The FAR tool retrieves 50 passages, collapses them to sections, and checks two gates calibrated on nonsense probes, not on hand-labeled refusals. It returns sections as evidence and never writes an answer.</p>
+    </div>
+    <div class="pair" style="margin-top:36px">
+      <div class="card">
+        <h4 class="mono" style="color:var(--ink-3);font-size:12px;letter-spacing:1px">QUESTION</h4>
+        <p class="q">When must a contracting officer set aside an acquisition for small business?</p>
+        <span class="verdict ok">ANSWER ALLOWED · 0.840</span>
+        <ol>
+          <li>19.502-1 Requirements for setting aside acquisitions</li>
+          <li>19.502-2 Total small business set-asides</li>
+          <li>19.502-5 Insufficient reasons for not setting aside</li>
+          <li>19.502-9 Withdrawing or modifying set-asides</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h4 class="mono" style="color:var(--ink-3);font-size:12px;letter-spacing:1px">QUESTION</h4>
+        <p class="q">What is the per diem rate for lodging in Atlanta in 2026?</p>
+        <span class="verdict no">REFUSED · 0.620 &lt; 0.711</span>
+        <ol><li>31.205-46 Travel costs <span class="dim" style="color:var(--ink-3)">(points to the travel regulations, gives no rates)</span></li></ol>
+        <p class="why">The FAR says <i>which</i> regulation sets travel rates, not the rates. A system that answered here would invent a number.</p>
+      </div>
+    </div>
+    <div class="feature" style="margin-top:80px">
+      <div>
+        <p class="eyebrow">Plugs in anywhere</p>
+        <h3>Four tools over <em>MCP.</em></h3>
+        <p>Add one block to Claude Desktop or Claude Code and ask in plain English: "find small-business IT notices in Georgia closing after the 15th and score them for us."</p>
+        <span class="chip">search_opportunities</span><span class="chip">get_opportunity</span><span class="chip">score_opportunity</span><span class="chip">far_lookup</span>
+      </div>
+      <pre class="code"><span class="c">// claude_desktop_config.json</span>
+{
+  <span class="k">"mcpServers"</span>: {
+    <span class="k">"rfp-agent"</span>: {
+      "command": "uv",
+      "args": ["--directory", "/path/to/rfp-agent",
+               "run", "rfp-agent-mcp"]
+    }
+  }
+}</pre>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="results">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">Measured, not claimed</p>
+      <h2>What works, and <em>what doesn't.</em></h2>
+      <p class="lede small">Evals ran on a laptop through Ollama at temperature 0, with the real FAR index. The table looks perfect; the full task shows where small local models still fail.</p>
+    </div>
+    <div class="tbl" style="margin-top:36px">
+      <table>
+        <thead><tr><th>Eval category</th><th class="num">Cases</th><th class="num">Rules baseline</th><th class="num">llama3.1:8b</th><th class="num">qwen2.5:7b</th><th>Decided by</th></tr></thead>
+        <tbody>
+          <tr><td>Tool choice</td><td class="num">7</td><td class="num">7/7</td><td class="num">7/7</td><td class="num">7/7</td><td>the model</td></tr>
+          <tr><td>FAR refusal</td><td class="num">7</td><td class="num">7/7</td><td class="num">7/7</td><td class="num">7/7</td><td>retrieval gates</td></tr>
+          <tr><td>Fit bands</td><td class="num">5</td><td class="num">5/5</td><td class="num">5/5</td><td class="num">5/5</td><td>scoring rules</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="honest">
+      <div class="card fail">
+        <h4>Where the models failed</h4>
+        <p><b>llama3.1:8b</b> put all eleven profile keywords into one search, got zero results, and stopped. Before a fix, it <b>invented three notice ids</b> in its summary.</p>
+        <p><b>qwen2.5:7b</b> stacked every filter, got nothing, then retried after the tool explained empty results. Its summary still named the wrong NAICS code.</p>
+        <p>Tool-choice cases grade the tool name only; both models made up argument values that still passed.</p>
+      </div>
+      <div class="card win">
+        <h4>What holds anyway</h4>
+        <p>The brief's tables are built <b>only from tool results</b>, so made-up notice ids never reach them. The model-written summary is labeled as such and should be checked against the tables.</p>
+        <p>Refusals and scores never depend on the model, so a weaker model can't talk the system into answering a question the FAR doesn't cover.</p>
+        <p>76 tests run with no network and no model; CI runs lint, tests and offline evals.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap center">
+    <p class="eyebrow">Quick start</p>
+    <h2>Runs on <em>your laptop.</em></h2>
+    <p class="lede small">Python 3.12 and uv. The public extract needs no API key; a SAM.gov key is optional and read from your keychain, never written to disk.</p>
+    <div class="copyrow"><code id="cmd">git clone https://github.com/gss-18/rfp-agent &amp;&amp; cd rfp-agent &amp;&amp; uv sync</code><button class="copybtn" data-copy="cmd">Copy</button></div>
+    <pre class="code" style="max-width:640px;margin:16px auto 0;text-align:left"><span class="c"># get notices (public CSV, no key) and build the store</span>
+uv run rfp-agent extract &amp;&amp; uv run rfp-agent build
+<span class="c"># best fits for a company, at least 10 days to respond</span>
+uv run rfp-agent search --min-days-left 10 \
+  --profile examples/atlanta_it_profile.toml
+<span class="c"># go/no-go brief with a local model</span>
+uv run rfp-agent brief --llm ollama --model qwen2.5:7b</pre>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="center"><p class="eyebrow">FAQ</p><h2>Questions</h2></div>
+    <div class="faq">
+      <details open><summary>Why is the fit score rules and not an LLM?</summary><p>A bid decision needs a reason a person can check. Rules give the same score every time, explain every point, and let a business-development lead change a weight they disagree with. The LLM's job is to choose tools and summarize, not to decide fit.</p></details>
+      <details><summary>How does the FAR tool decide to refuse?</summary><p>Two gates from the companion project abstain-rag: the best section must score at least 0.711, a floor set from nonsense probe queries built from real FAR words, and it must stand out from the next nine sections by a small margin. On the FAR test set this refuses most off-topic and near-miss questions while answering almost all real ones.</p></details>
+      <details><summary>Does it need an API key or a paid model?</summary><p>No. The public daily extract has every open notice and needs no key, and the agent runs on free local models through Ollama. A personal SAM.gov key adds fresher data; it is read from the macOS Keychain or an environment variable and never stored in the repo.</p></details>
+      <details><summary>Is the generated brief legal or bidding advice?</summary><p>No. The tables come from SAM.gov data and rule-based scores; the FAR tool returns sections to read, not interpretations. The model-written summary can be wrong, as the results above show, and is labeled so you can check it.</p></details>
+      <details><summary>What is MCP?</summary><p>The Model Context Protocol is an open standard for giving AI assistants tools. Running rfp-agent as an MCP server means any compatible client can search notices, score them and look up the FAR without custom integration code.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Built by <b style="color:var(--ink)">Trivikram Sridevi</b> · open source</span>
+    <span>Also: <a href="https://github.com/gss-18/abstain-rag">abstain-rag</a> · <a href="https://gss-18.github.io/nyc-congestion/site/">nyc-congestion</a> · <a href="https://github.com/gss-18/rfp-agent">source</a></span>
+  </div>
+</footer>
+
+<script>
+document.documentElement.classList.add("js");
+(function () {
+  var lines = Array.prototype.slice.call(document.querySelectorAll("#run .line"));
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || !("IntersectionObserver" in window)) return;
+  lines.forEach(function (l) { l.classList.add("hidden"); });
+  var played = false;
+  new IntersectionObserver(function (entries, obs) {
+    if (played || !entries[0].isIntersecting) return;
+    played = true; obs.disconnect();
+    lines.forEach(function (l, i) { setTimeout(function () { l.classList.remove("hidden"); }, 140 * i); });
+  }, { threshold: 0.4 }).observe(document.getElementById("run"));
+})();
+document.querySelectorAll(".copybtn").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var text = document.getElementById(b.dataset.copy).textContent;
+    var done = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+  });
+});
+</script>
+</body>
+</html>
