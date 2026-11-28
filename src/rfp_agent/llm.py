@@ -120,7 +120,8 @@ class RouterLLM:
 
 class BriefPolicyLLM:
     """Offline stand-in for the brief task. Follows a fixed plan using the profile in the first message:
-    search by NAICS -> score the top results -> one FAR lookup on the set-aside rules -> final note."""
+    search all open notices ranked by fit (only those with enough days left) -> score the top results ->
+    one FAR lookup on the set-aside rules -> final note."""
 
     def __init__(self, max_candidates: int = 5) -> None:
         self.max_candidates = max_candidates
@@ -131,7 +132,7 @@ class BriefPolicyLLM:
         names = [m.get("tool_name") for m in done]
         if "search_opportunities" not in names:
             return LLMReply(tool_calls=[ToolCall("search_opportunities", {
-                "naics": ",".join(profile["naics"]), "limit": self.max_candidates,
+                "profile_path": profile["profile_path"], "limit": self.max_candidates,
                 "min_days_left": profile.get("min_days_to_deadline", 0)})])
         search = json.loads(done[names.index("search_opportunities")]["content"])
         scored = names.count("score_opportunity")

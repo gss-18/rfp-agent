@@ -60,7 +60,7 @@ class Toolbox:
 
     # --- tools ---------------------------------------------------------------------------------
     def search_opportunities(self, query: str = "", naics: str = "", set_aside: str = "", days: int = 0,
-                             limit: int = 20, min_days_left: int = 0) -> dict[str, Any]:
+                             limit: int = 20, min_days_left: int = 0, profile_path: str = "") -> dict[str, Any]:
         """Search open notices.
 
         query: words that must all appear in the title, agency or description (case-insensitive).
@@ -69,6 +69,9 @@ class Toolbox:
                    or "none" for full and open competition.
         days: only notices posted in the last N days (0 = any age).
         min_days_left: only notices with at least this many days before the response deadline.
+        profile_path: a company profile (.toml). When given, results are ranked by fit score (highest
+                      first, earliest deadline breaks ties) and each result carries its fit_score.
+                      Without it, results with more query words in the title come first, then by deadline.
         """
         days, limit, min_days_left = int(days), int(limit), int(min_days_left)
         if days < 0 or min_days_left < 0 or not 1 <= limit <= MAX_LIMIT:
@@ -77,6 +80,7 @@ class Toolbox:
         prefixes = [n.strip() for n in (naics or "").split(",") if n.strip()]
         sa = (set_aside or "").strip().lower()
         cutoff = (self.now - timedelta(days=days)).date() if days else None
+        profile = load_profile(self.resolve_profile_path(profile_path)) if profile_path else None
         hits: list[tuple[int, Opportunity]] = []
         for o in self.opportunities.values():
             if not o.is_open(self.now) or (o.days_to_deadline(self.now) or 0) < min_days_left:
@@ -95,8 +99,14 @@ class Toolbox:
             title_hits = sum(bool(re.search(rf"\b{re.escape(t)}\b", title)) for t in terms)
             hits.append((title_hits, o))
         far_future = datetime.max.replace(tzinfo=UTC)
-        hits.sort(key=lambda h: (-h[0], h[1].response_deadline or far_future))
-        return {"count": len(hits), "results": [o.summary() for _, o in hits[:limit]]}
+        if profile is None:
+            hits.sort(key=lambda h: (-h[0], h[1].response_deadline or far_future))
+            return {"count": len(hits), "results": [o.summary() for _, o in hits[:limit]]}
+        # Rank by fit first; the deadline only breaks ties, so a close deadline never beats a better fit.
+        scored = [(score_fit(o, profile, self.now).score, o) for _, o in hits]
+        scored.sort(key=lambda h: (-h[0], h[1].response_deadline or far_future, h[1].notice_id))
+        return {"count": len(scored), "ranked_by": "fit_score",
+                "results": [{**o.summary(), "fit_score": fit} for fit, o in scored[:limit]]}
 
     def get_opportunity(self, notice_id: str) -> dict[str, Any]:
         o = self._find(notice_id)
@@ -175,6 +185,8 @@ TOOL_SPECS: list[dict[str, Any]] = [
             "days": {"type": "integer", "description": "posted in the last N days; 0 = any"},
             "limit": {"type": "integer", "description": "max results (1-50)"},
             "min_days_left": {"type": "integer", "description": "at least N days before the response deadline"},
+            "profile_path": {"type": "string",
+                             "description": "company profile .toml; if given, rank results by fit score"},
         }}}},
     {"type": "function", "function": {
         "name": "get_opportunity",

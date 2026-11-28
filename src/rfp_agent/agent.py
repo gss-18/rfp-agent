@@ -21,8 +21,8 @@ TOOL_RESULT_CHARS = 3000
 NOT_BIDDABLE_TYPES = {"Special Notice", "Justification", "Justification and Approval (J&A)", "Award Notice"}
 
 SYSTEM_PROMPT = """You help a small company decide which US federal contract opportunities to bid on.
-Use the tools. Search for open opportunities that match the company's NAICS codes and keywords, score
-the most promising ones with score_opportunity, and use far_lookup for FAR rules that matter (for
+Use the tools. Call search_opportunities with the company's profile_path so results come back ranked by
+fit score, score the most promising ones with score_opportunity, and use far_lookup for FAR rules that matter (for
 example small business set-aside rules). If far_lookup says answer_allowed=false, do not state FAR
 rules for that question. Cite notice ids and FAR section numbers. Finish with a short go/no-go
 summary in plain text."""

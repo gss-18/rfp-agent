@@ -44,6 +44,25 @@ def test_search_filters(box):
     assert {x["notice_id"] for x in box.search_opportunities(min_days_left=10)["results"]} == {"a1", "a3"}
 
 
+def test_search_ranks_by_fit_when_profile_given():
+    soon_weak = make_opp(notice_id="soon", title="Janitorial services", naics_code="561720", set_aside_code="",
+                         response_deadline=NOW + timedelta(days=12))
+    late_strong = make_opp(notice_id="late", title="Cloud data analytics platform", naics_code="541512",
+                           response_deadline=NOW + timedelta(days=60))
+    tie_later = make_opp(notice_id="tie2", title="Cloud data analytics platform", naics_code="541512",
+                         response_deadline=NOW + timedelta(days=40))
+    closed = make_opp(notice_id="gone", title="Cloud data analytics", response_deadline=NOW - timedelta(days=1))
+    box = Toolbox(opportunities=[soon_weak, late_strong, tie_later, closed], profile_roots=[EXAMPLES], now=NOW)
+    # Without a profile the earliest deadline comes first.
+    assert [x["notice_id"] for x in box.search_opportunities()["results"]] == ["soon", "tie2", "late"]
+    r = box.search_opportunities(profile_path=PROFILE, limit=2)
+    # Fit first; equal fit scores fall back to the earlier deadline; closed notices never appear.
+    assert r["ranked_by"] == "fit_score" and r["count"] == 3
+    assert [x["notice_id"] for x in r["results"]] == ["tie2", "late"]
+    assert r["results"][0]["fit_score"] == r["results"][1]["fit_score"] >= 70
+    assert "ValueError" in box.call("search_opportunities", {"profile_path": "../../etc/passwd"})["error"]
+
+
 def test_search_validation(box):
     with pytest.raises(ValueError):
         box.search_opportunities(limit=500)

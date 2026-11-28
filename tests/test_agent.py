@@ -59,11 +59,27 @@ def test_brief_with_policy_llm_cites_ids_and_far():
     md, res = run_brief(PROFILE, BriefPolicyLLM(max_candidates=5), box())
     names = [s.name for s in res.trace]
     assert names[0] == "search_opportunities" and names[-1] == "far_lookup"
-    # far1 is due in 3 days (< profile's 10), so the search skips it; other is outside the NAICS codes
-    assert names.count("score_opportunity") == 2
+    # far1 is due in 3 days (< profile's 10), so the search skips it; the other three are scored
+    assert names.count("score_opportunity") == 3
     assert "`good1`" in md and "| GO |" in md and "NO-GO (not eligible)" in md and "`far1`" not in md
     assert "FAR 19.502-2" in md and "Software / licenses" in md  # pipe escaped for the table
-    assert "`other`" not in md
+
+
+def test_brief_picks_best_fit_not_earliest_deadline():
+    # Five weak notices due soon, one strong notice due later. The old brief took the first five by
+    # deadline and never saw the strong one.
+    weak = [make_opp(notice_id=f"weak{i}", title="Pallet truck", naics_code="333924", set_aside_code="",
+                     response_deadline=NOW + timedelta(days=11 + i)) for i in range(5)]
+    strong = make_opp(notice_id="strong", title="Cloud data analytics support", naics_code="541512",
+                      response_deadline=NOW + timedelta(days=90))
+    tight = make_opp(notice_id="tight", title="Cloud data analytics support", naics_code="541512",
+                     response_deadline=NOW + timedelta(days=4))
+    tb = Toolbox(opportunities=[*weak, strong, tight], far=fake_far, profile_roots=[EXAMPLES], now=NOW)
+    md, res = run_brief(PROFILE, BriefPolicyLLM(max_candidates=2), tb)
+    scored = [s.arguments["notice_id"] for s in res.trace if s.name == "score_opportunity"]
+    assert scored[0] == "strong" and "tight" not in scored  # best fit first; too-tight deadline filtered out
+    assert res.trace[0].arguments["profile_path"] == PROFILE
+    assert "| GO | 100 | `strong`" in md
 
 
 def test_render_brief_empty_and_errors():
