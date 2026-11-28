@@ -43,6 +43,7 @@ class Toolbox:
                  far: FarFn | None = None, profile_roots: list[Path] | None = None,
                  now: datetime | None = None) -> None:
         self._opps = opportunities
+        self._by_id: dict[str, Opportunity] | None = None
         self._store_file = store_file
         self._far = far or _default_far
         self._profile_roots = [p.resolve() for p in profile_roots] if profile_roots else None
@@ -54,9 +55,12 @@ class Toolbox:
 
     @property
     def opportunities(self) -> dict[str, Opportunity]:
-        if self._opps is None:
-            self._opps = store.load(self._store_file)
-        return {o.notice_id: o for o in self._opps}
+        """Open notices by id, with repeats of the same opportunity removed (latest version kept)."""
+        if self._by_id is None:
+            opps = self._opps if self._opps is not None else store.load(self._store_file)
+            kept, _ = store.dedupe(opps)
+            self._by_id = {o.notice_id: o for o in kept}
+        return self._by_id
 
     # --- tools ---------------------------------------------------------------------------------
     def search_opportunities(self, query: str = "", naics: str = "", set_aside: str = "", days: int = 0,

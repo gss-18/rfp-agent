@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import sys
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
@@ -62,6 +63,47 @@ def open_only(opps: Iterable[Opportunity], now: datetime | None = None) -> list[
     return [o for o in opps if o.is_open(now)]
 
 
+# Solicitation numbers that say nothing about identity; never group notices on these.
+_PLACEHOLDER_SOL = {"NA", "NONE", "TBD", "TBA", "NOTAPPLICABLE", "UNKNOWN"}
+
+
+def _sol_key(o: Opportunity) -> tuple[str, str] | None:
+    """Same department + same solicitation number (ignoring case, spaces and punctuation) = same opportunity.
+    Amendments and re-posts keep the solicitation number but get a new notice id."""
+    sol = re.sub(r"[^A-Z0-9]", "", o.solicitation_number.upper())
+    if len(sol) < 4 or sol in _PLACEHOLDER_SOL:
+        return None
+    return o.agency.split(".")[0].strip().upper(), sol
+
+
+def _newest_first(o: Opportunity) -> tuple:
+    floor = datetime.min.replace(tzinfo=UTC)
+    return (o.posted_date or datetime.min.date(), o.response_deadline or floor, o.source == "api", o.notice_id)
+
+
+def dedupe(opps: Iterable[Opportunity]) -> tuple[list[Opportunity], int]:
+    """Drop repeats of the same opportunity and keep the latest version.
+
+    Two passes: the same notice id, then the same department + solicitation number (amendments,
+    refreshes, presolicitation -> solicitation). "Latest" = newest posted date, then the later
+    deadline. Returns (kept notices in their original order, number removed)."""
+    opps = list(opps)
+    best: dict[object, Opportunity] = {}
+    for o in opps:
+        key = _sol_key(o) or ("id", o.notice_id)
+        cur = best.get(key)
+        if cur is None or _newest_first(o) > _newest_first(cur):
+            best[key] = o
+    winners = {id(o) for o in best.values()}
+    seen_ids: set[str] = set()
+    kept = []
+    for o in opps:
+        if id(o) in winners and o.notice_id not in seen_ids:
+            seen_ids.add(o.notice_id)
+            kept.append(o)
+    return kept, len(opps) - len(kept)
+
+
 def save(opps: Iterable[Opportunity], path: Path | None = None) -> int:
     path = path or store_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -88,6 +130,7 @@ def build_store(api_rows: list[dict], extract_path: Path | None, path: Path | No
     api = [from_api(r) for r in api_rows]
     extract = list(read_extract(extract_path, open_only=False, now=now)) if extract_path else []
     merged = merge(api, extract)
-    kept = open_only(merged, now)
+    kept, removed = dedupe(open_only(merged, now))
     saved = save(kept, path)
-    return {"api_rows": len(api), "extract_rows": len(extract), "merged": len(merged), "open_saved": saved}
+    return {"api_rows": len(api), "extract_rows": len(extract), "merged": len(merged),
+            "duplicates_removed": removed, "open_saved": saved}

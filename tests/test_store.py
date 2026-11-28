@@ -52,8 +52,44 @@ def test_build_store_counts(tmp_path):
                 {"noticeId": "a2", "title": "B", "responseDeadLine": None}]
     out = tmp_path / "o.jsonl"
     counts = store.build_store(api_rows, p, out, now=NOW)
-    assert counts == {"api_rows": 2, "extract_rows": 1, "merged": 3, "open_saved": 2}
+    assert counts == {"api_rows": 2, "extract_rows": 1, "merged": 3, "duplicates_removed": 0, "open_saved": 2}
     assert {o.notice_id for o in store.load(out)} == {"e1", "a1"}
+
+
+def test_dedupe_keeps_latest_amendment():
+    from datetime import date
+
+    base = make_opp(notice_id="v1", solicitation_number="W912-26-R-0001", agency="DEPT OF THE ARMY.ACC",
+                    posted_date=date(2026, 11, 1), title="Help desk")
+    amend = make_opp(notice_id="v2", solicitation_number="w912 26 r 0001", agency="DEPT OF THE ARMY.ACC-2",
+                     posted_date=date(2026, 11, 20), title="Help desk - Amendment 1")
+    same_id = make_opp(notice_id="v2", solicitation_number="", posted_date=date(2026, 11, 2))
+    other_agency = make_opp(notice_id="n1", solicitation_number="W912-26-R-0001", agency="DEPT OF THE NAVY")
+    placeholder_a = make_opp(notice_id="p1", solicitation_number="N/A")
+    placeholder_b = make_opp(notice_id="p2", solicitation_number="N/A")
+    kept, removed = store.dedupe([base, amend, same_id, other_agency, placeholder_a, placeholder_b])
+    assert [o.notice_id for o in kept] == ["v2", "n1", "p1", "p2"]
+    assert kept[0].title == "Help desk - Amendment 1" and removed == 2
+
+
+def test_build_store_and_toolbox_drop_duplicates(tmp_path):
+    from rfp_agent.tools import Toolbox
+
+    p = tmp_path / "x.csv"
+    write_csv(p, [
+        {"NoticeId": "old", "Sol#": "ABC-123", "Department/Ind.Agency": "GSA", "Title": "Data",
+         "PostedDate": "2026-10-01", "ResponseDeadLine": "2026-12-20", "Active": "Yes"},
+        {"NoticeId": "new", "Sol#": "ABC-123", "Department/Ind.Agency": "GSA", "Title": "Data (amended)",
+         "PostedDate": "2026-11-01", "ResponseDeadLine": "2026-12-22", "Active": "Yes"},
+    ])
+    out = tmp_path / "o.jsonl"
+    counts = store.build_store([], p, out, now=NOW)
+    assert counts["duplicates_removed"] == 1 and counts["open_saved"] == 1
+    # The toolbox also dedupes an older store file that still holds both versions.
+    store.save([make_opp(notice_id="a", solicitation_number="X-1234"),
+                make_opp(notice_id="b", solicitation_number="X-1234", posted_date=NOW.date())], out)
+    res = Toolbox(store_file=out, now=NOW).search_opportunities()
+    assert [r["notice_id"] for r in res["results"]] == ["b"]
 
 
 def test_download_extract_streams_to_file(tmp_path):
