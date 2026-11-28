@@ -103,6 +103,12 @@ class Toolbox:
             title_hits = sum(bool(re.search(rf"\b{re.escape(t)}\b", title)) for t in terms)
             hits.append((title_hits, o))
         far_future = datetime.max.replace(tzinfo=UTC)
+        if not hits:
+            # Small models often stack every filter and every keyword, get nothing, and give up
+            # (or invent notices). Say why it was empty so the next call can widen the search.
+            return {"count": 0, "results": [], "hint": "No matches. Every query word must appear and every "
+                    "filter must match. Retry with fewer query words or filters; profile_path alone ranks "
+                    "all open notices by fit."}
         if profile is None:
             hits.sort(key=lambda h: (-h[0], h[1].response_deadline or far_future))
             return {"count": len(hits), "results": [o.summary() for _, o in hits[:limit]]}

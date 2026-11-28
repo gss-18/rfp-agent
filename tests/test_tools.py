@@ -63,6 +63,11 @@ def test_search_ranks_by_fit_when_profile_given():
     assert "ValueError" in box.call("search_opportunities", {"profile_path": "../../etc/passwd"})["error"]
 
 
+def test_search_empty_result_has_hint(box):
+    r = box.search_opportunities(query="data analytics submarine")
+    assert r["count"] == 0 and r["results"] == [] and "fewer query words" in r["hint"]
+
+
 def test_search_validation(box):
     with pytest.raises(ValueError):
         box.search_opportunities(limit=500)
