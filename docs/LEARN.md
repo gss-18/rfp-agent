@@ -40,6 +40,16 @@ Some codes arrive as `'["SBA"]'`; `clean_code()` fixes that.
 
 **Filtering.** We keep only notices that are active and have a response deadline in the future.
 
+**Removing duplicates.** One opportunity is often posted many times. Each amendment or refresh gets a
+new notice id but keeps the solicitation number. `store.dedupe()` treats two notices as the same
+opportunity when they have the same notice id, or the same department and solicitation number
+(ignoring case, spaces and punctuation). It keeps the newest posted one. Numbers like `N/A` are
+never grouped, because they say nothing about identity.
+
+On the store built 2026-11-26 it removed 4,398 of 15,171 notices (29%), leaving 10,773. GSA's
+Multiple Award Schedule alone appeared 60 times. `build` dedupes before saving; the tools dedupe
+again on load, so an older store file is also cleaned.
+
 **Commands.**
 
 ```bash
@@ -55,6 +65,8 @@ head -c 600 data/opportunities.jsonl
 2. What would happen if you used `offset=1000` to get the second page?
 3. A notice has no response deadline. Is it kept? Why?
 4. Where could the API key leak if we were careless, and how does the code stop each one?
+5. Why group by department *and* solicitation number, not by solicitation number alone?
+6. An agency reuses one solicitation number for two different jobs. What does `dedupe()` do, and is that OK?
 
 ---
 
@@ -202,6 +214,11 @@ then write a summary. Then it builds a go/no-go brief.
 and FAR list are built from those records, not from the model's text. So every notice id and FAR
 section in the brief came from a real tool result. The model cannot make one up.
 
+**How the brief picks notices.** It searches all open notices with at least the profile's
+`min_days_to_deadline` left, ranked by fit score (`search_opportunities` with `profile_path`).
+The deadline only breaks ties. An earlier version took the first 5 notices by deadline, so a weak
+notice due tomorrow beat a perfect one due next month.
+
 **Why the decision is rule-based.** GO / REVIEW / NO-GO comes from the score, eligibility,
 deadline, and notice type. The model writes the summary but cannot flip a decision.
 
@@ -215,12 +232,21 @@ uv run rfp-agent brief --llm fake --out runs/brief.md
 uv run rfp-agent brief --llm ollama --model qwen2.5:7b --out runs/brief_qwen.md
 ```
 
+**What real models did** (2026-11-27, same profile):
+
+- qwen2.5:7b searched with every filter at once and got nothing. When the empty result started
+  saying why, it retried with fewer filters, scored 1 of 6 notices, and looked up the FAR. Its summary
+  got the NAICS code wrong. Output: `examples/brief_qwen2.5_7b.md`.
+- llama3.1:8b put all eleven keywords into one query, got nothing, and stopped. In an earlier run it
+  made up three notice ids in its summary. The tables stayed empty, because they come from the trace.
+
 **Check yourself.**
 
 1. Why build the brief's tables from the trace instead of asking the model to write them?
 2. What happens if the model keeps calling tools forever?
 3. A notice scores 78 but is a "Special Notice". What decision does the brief show, and why?
 4. How would you add a new LLM provider?
+5. Why does an empty search result now include a hint? What did models do without it?
 
 ---
 
@@ -239,10 +265,24 @@ Cases with `"hand_review": true` are judgment calls. Read the `note` and decide 
 ```bash
 uv run rfp-agent eval                    # RouterLLM baseline + real FAR index
 uv run rfp-agent eval --no-far           # skip FAR cases (what CI does)
-uv run rfp-agent eval --llm ollama --model qwen2.5:7b
+uv run rfp-agent eval --llm ollama --model llama3.1:8b
 ```
 
-Results print to the screen and save to `runs/evals.json`.
+Results print to the screen and save to `runs/evals.json`. Tool-choice lines also show the model's
+arguments, but only the tool name is graded.
+
+**Real numbers** (2026-11-27, Ollama, temperature 0, real FAR index):
+
+| Category | Cases | RouterLLM | llama3.1:8b | qwen2.5:7b |
+|---|---|---|---|---|
+| Tool choice | 7 | 7/7 | 7/7 | 7/7 |
+| FAR refusal | 7 | 7/7 | 7/7 | 7/7 |
+| Fit bands | 5 | 5/5 | 5/5 | 5/5 |
+
+Only the tool-choice row uses the model; refusal and fit are the same for every model. Both models
+passed every tool-choice case but made argument mistakes the evals do not grade (an invented
+`profile_path`, extra filters nobody asked for). And both did much worse on the full brief task
+(section 5). The evals are too small and too easy to tell these models apart.
 
 **Be honest about what passes mean.** The RouterLLM rules and the tool-choice cases were written
 together, so the baseline passing proves the plumbing works, not that routing is solved. The
@@ -251,7 +291,7 @@ yet to get a fair number.
 
 **Check yourself.**
 
-1. Why is a 100% score for RouterLLM on tool choice not impressive?
+1. Why is a 100% score for RouterLLM on tool choice not impressive? Why is 7/7 for llama3.1:8b not much better?
 2. What would a good "held-out" refusal case look like?
 3. Why test fit with score bands instead of exact scores?
 
