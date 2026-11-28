@@ -126,3 +126,21 @@ def test_store_loaded_lazily(tmp_path):
 def test_tool_specs_names():
     assert [t["function"]["name"] for t in TOOL_SPECS] == [
         "search_opportunities", "get_opportunity", "score_opportunity", "far_lookup"]
+
+
+def test_search_ignores_words_inside_hyphenated_words():
+    opps = [make_opp(notice_id="h1", title="Power relay", description="repair needs a bi-lateral agreement"),
+            make_opp(notice_id="h2", title="Power BI dashboards")]
+    box = Toolbox(opportunities=opps, now=NOW)
+    assert [x["notice_id"] for x in box.search_opportunities(query="bi")["results"]] == ["h2"]
+
+
+def test_search_prefers_the_phrase_and_falls_back_to_all_words():
+    opps = [make_opp(notice_id="p1", title="Power BI reporting support"),
+            make_opp(notice_id="p2", title="Power supply", description="Business intelligence (BI) not needed"),
+            make_opp(notice_id="p3", title="Analytics for data teams")]
+    box = Toolbox(opportunities=opps, now=NOW)
+    r = box.search_opportunities(query="power bi")
+    assert (r["match"], [x["notice_id"] for x in r["results"]]) == ("phrase", ["p1"])
+    r = box.search_opportunities(query="data analytics")  # no notice has the phrase: all words anywhere
+    assert (r["match"], [x["notice_id"] for x in r["results"]]) == ("all_words", ["p3"])

@@ -38,6 +38,16 @@ def _profile_roots() -> list[Path]:
     return [r.resolve() for r in roots]
 
 
+def _whole_word(term: str) -> re.Pattern[str]:
+    """A whole word: not part of a longer word and not half of a hyphenated word ("bi" in "bi-lateral")."""
+    return re.compile(rf"(?<![\w-]){re.escape(term)}(?![\w-])")
+
+
+def _phrase(terms: list[str]) -> re.Pattern[str]:
+    """The words in order, separated only by spaces or light punctuation ("power bi", "power-bi", "power/bi")."""
+    return re.compile(r"(?<![\w-])" + r"[\s/,.\-]+".join(map(re.escape, terms)) + r"(?![\w-])")
+
+
 class Toolbox:
     def __init__(self, opportunities: list[Opportunity] | None = None, store_file: Path | None = None,
                  far: FarFn | None = None, profile_roots: list[Path] | None = None,
@@ -67,7 +77,10 @@ class Toolbox:
                              limit: int = 20, min_days_left: int = 0, profile_path: str = "") -> dict[str, Any]:
         """Search open notices.
 
-        query: words that must all appear in the title, agency or description (case-insensitive).
+        query: words to find in the title, agency or description (case-insensitive, whole words only;
+               a word inside a hyphenated word such as "bi-lateral" does not count). Several words are first
+               matched as a phrase ("power bi"); only if no notice contains the phrase do notices with all
+               the words anywhere count. The result's "match" says which rule was used.
         naics: comma-separated NAICS codes or prefixes, e.g. "5415" or "541511,541512".
         set_aside: an eligibility (small_business, 8a, wosb, sdvosb, hubzone, ...), a SAM code (SBA),
                    or "none" for full and open competition.
@@ -81,6 +94,8 @@ class Toolbox:
         if days < 0 or min_days_left < 0 or not 1 <= limit <= MAX_LIMIT:
             raise ValueError(f"days and min_days_left must be >= 0 and limit between 1 and {MAX_LIMIT}")
         terms = [t for t in re.findall(r"[a-z0-9]+", (query or "").lower()) if t]
+        word_res = [_whole_word(t) for t in terms]
+        phrase_re = _phrase(terms) if len(terms) > 1 else None
         prefixes = [n.strip() for n in (naics or "").split(",") if n.strip()]
         sa = (set_aside or "").strip().lower()
         cutoff = (self.now - timedelta(days=days)).date() if days else None
@@ -98,10 +113,16 @@ class Toolbox:
             title = o.title.lower()
             desc = "" if o.description.startswith("http") else o.description.lower()
             hay = f"{title} {o.agency.lower()} {desc}"
-            if terms and not all(re.search(rf"\b{re.escape(t)}\b", hay) for t in terms):
+            if terms and not all(r.search(hay) for r in word_res):
                 continue
-            title_hits = sum(bool(re.search(rf"\b{re.escape(t)}\b", title)) for t in terms)
-            hits.append((title_hits, o))
+            title_hits = sum(bool(r.search(title)) for r in word_res)
+            is_phrase = bool(phrase_re and phrase_re.search(hay))
+            hits.append((title_hits, o, is_phrase))
+        match = "all" if not terms else "word" if len(terms) == 1 else "all_words"
+        if phrase_re and any(h[2] for h in hits):
+            # Keep only notices that contain the words together; scattered words are mostly boilerplate.
+            hits, match = [h for h in hits if h[2]], "phrase"
+        hits = [(t, o) for t, o, _ in hits]
         far_future = datetime.max.replace(tzinfo=UTC)
         if not hits:
             # Small models often stack every filter and every keyword, get nothing, and give up
@@ -111,11 +132,11 @@ class Toolbox:
                     "all open notices by fit."}
         if profile is None:
             hits.sort(key=lambda h: (-h[0], h[1].response_deadline or far_future))
-            return {"count": len(hits), "results": [o.summary() for _, o in hits[:limit]]}
+            return {"count": len(hits), "match": match, "results": [o.summary() for _, o in hits[:limit]]}
         # Rank by fit first; the deadline only breaks ties, so a close deadline never beats a better fit.
         scored = [(score_fit(o, profile, self.now).score, o) for _, o in hits]
         scored.sort(key=lambda h: (-h[0], h[1].response_deadline or far_future, h[1].notice_id))
-        return {"count": len(scored), "ranked_by": "fit_score",
+        return {"count": len(scored), "match": match, "ranked_by": "fit_score",
                 "results": [{**o.summary(), "fit_score": fit} for fit, o in scored[:limit]]}
 
     def get_opportunity(self, notice_id: str) -> dict[str, Any]:
@@ -189,7 +210,8 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "name": "search_opportunities",
         "description": "Search open SAM.gov contract opportunities in the local store.",
         "parameters": {"type": "object", "properties": {
-            "query": {"type": "string", "description": "words that must appear, e.g. 'data analytics'"},
+            "query": {"type": "string", "description": "whole words to find, e.g. 'data analytics'; several words "
+                      "match as a phrase first, then as all words anywhere"},
             "naics": {"type": "string", "description": "comma-separated NAICS codes or prefixes"},
             "set_aside": {"type": "string", "description": "small_business, 8a, wosb, sdvosb, hubzone, or none"},
             "days": {"type": "integer", "description": "posted in the last N days; 0 = any"},
