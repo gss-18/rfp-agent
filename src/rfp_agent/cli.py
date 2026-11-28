@@ -43,7 +43,8 @@ def _toolbox():
 
 
 def cmd_search(a: argparse.Namespace) -> None:
-    _print(_toolbox().search_opportunities(a.query, a.naics, a.set_aside, a.days, a.limit))
+    _print(_toolbox().search_opportunities(a.query, a.naics, a.set_aside, a.days, a.limit,
+                                           a.min_days_left, a.profile))
 
 
 def cmd_score(a: argparse.Namespace) -> None:
@@ -102,6 +103,8 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--set-aside", default="")
     s.add_argument("--days", type=int, default=0)
     s.add_argument("--limit", type=int, default=10)
+    s.add_argument("--min-days-left", type=int, default=0)
+    s.add_argument("--profile", default="", help="rank results by fit score for this profile (.toml)")
     s.set_defaults(fn=cmd_search)
 
     s = sub.add_parser("score", help="score one notice against a profile")
