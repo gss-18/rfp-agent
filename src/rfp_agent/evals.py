@@ -62,8 +62,10 @@ def load_cases(path: Path = CASES) -> list[dict[str, Any]]:
 def run_tool_choice(case: dict[str, Any], llm: LLM) -> CaseResult:
     reply = llm.chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": case["prompt"]}], TOOL_SPECS)
     got = reply.tool_calls[0].name if reply.tool_calls else None
+    # Only the tool name is graded; the arguments are shown so a person can check them.
+    args = json.dumps(reply.tool_calls[0].arguments)[:160] if reply.tool_calls else repr(reply.content[:80])
     return CaseResult(case["id"], "tool_choice", got == case["expected_tool"],
-                      f"expected {case['expected_tool']}, got {got}", case.get("hand_review", False))
+                      f"expected {case['expected_tool']}, got {got} {args}", case.get("hand_review", False))
 
 
 def run_refusal(case: dict[str, Any], far: Callable[[str], dict] | None) -> CaseResult:
@@ -138,7 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     print(format_report(report))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"llm": a.llm, "summary": report.by_kind(),
+    out.write_text(json.dumps({"llm": a.llm, "model": a.model if a.llm == "ollama" else "RouterLLM",
+                               "summary": report.by_kind(),
                                "results": [r.__dict__ for r in report.results]}, indent=2))
     return 1 if report.failed else 0
 
