@@ -190,6 +190,47 @@ footer a { color: var(--ink-2); }
 }
 @media (max-width: 520px) { .brand .long { display: none; } .stats { grid-template-columns: minmax(0, 1fr); } .stat { border-right: 0; border-bottom: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { .seal .rot { animation: none; } .js .line.hidden { opacity: 1; } }
+
+/* walkthrough player */
+.player { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px; margin-top: 56px; align-items: stretch; }
+.chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.chap { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 12px 14px; color: var(--ink-2); cursor: pointer; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 2px 10px; font: inherit; position: relative; overflow: hidden; }
+.chap:hover { background: var(--panel); }
+.chap .n { font: 500 12px/1.9 var(--mono); color: var(--ink-3); grid-row: span 2; }
+.chap .t { font: 500 15px/1.4 var(--sans); color: var(--ink); }
+.chap .d { font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+.chap .fill { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--accent); }
+.chap[aria-current="step"] { background: var(--panel); border-color: var(--line); }
+.chap[aria-current="step"] .n { color: var(--accent); }
+.chap.done .n { color: var(--accent); }
+.stage { display: flex; flex-direction: column; min-width: 0; }
+.stage .term-bar { justify-content: space-between; }
+.stage .term-bar .left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.stage .term-bar .now { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctrls { display: flex; gap: 6px; flex: none; }
+.ctrl { height: 28px; min-width: 28px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--ink-2); cursor: pointer; font: 500 12px var(--mono); }
+.ctrl:hover { color: var(--ink); border-color: var(--ink-3); }
+.screen { height: 300px; overflow: hidden; padding: 22px 24px; font: 13.5px/1.8 var(--mono); color: var(--ink-2); position: relative; }
+.screen .ln { white-space: pre; min-height: 1.8em; }
+.screen .p { color: var(--accent); user-select: none; }
+.screen .cmd { color: var(--ink); }
+.screen .c { color: var(--ink-3); font-style: italic; }
+.screen .ok { color: var(--accent); } .screen .bad { color: var(--stop); } .screen .warn { color: var(--warn); } .screen .dim { color: var(--ink-3); } .screen .hi { color: var(--ink); }
+.caret { display: inline-block; width: .55em; height: 1.05em; background: var(--ink-2); vertical-align: -2px; margin-left: 1px; animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.timeline { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; padding: 0 24px 18px; }
+.seg { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.seg i { display: block; height: 100%; width: 0; background: var(--accent); }
+.caption { padding: 14px 24px 16px; border-top: 1px solid var(--line); font-size: 14.5px; color: var(--ink-2); min-height: 52px; }
+.caption b { color: var(--ink); font-weight: 500; }
+@media (max-width: 900px) {
+  .player { grid-template-columns: minmax(0, 1fr); }
+  .chapters { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+  .chap { min-width: 168px; grid-template-columns: 24px minmax(0, 1fr); }
+  .chap .d { display: none; }
+  .screen { height: 300px; font-size: 12.5px; padding: 18px; overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
 </style>
 </head>
 <body>
@@ -197,7 +238,7 @@ footer a { color: var(--ink-2); }
 <nav>
   <div class="wrap">
     <a class="brand" href="#top"><span class="mark">rfp</span><span>rfp-agent<span class="long">, <em>find contracts worth bidding on</em></span></span></a>
-    <div class="navlinks"><a href="#how">How it works</a><a href="#far">FAR check</a><a href="#results">Results</a><a href="#faq">FAQ</a></div>
+    <div class="navlinks"><a href="#watch">Walkthrough</a><a href="#how">How it works</a><a href="#far">FAR check</a><a href="#results">Results</a><a href="#faq">FAQ</a></div>
     <div class="navright">
     <button class="theme" id="theme" type="button" aria-label="Switch to light mode">
       <svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
@@ -260,7 +301,37 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
-<section class="alt" id="how">
+<section class="alt" id="watch">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow">Walkthrough</p>
+      <h2>Watch it run, <em>start to finish.</em></h2>
+      <p class="lede small">Six steps from an empty folder to a go/no-go brief, with the tool's real output for an example Atlanta IT firm. Pick any step to jump to it.</p>
+    </div>
+    <div class="player" id="player">
+      <ol class="chapters" id="chapters" aria-label="Walkthrough steps"></ol>
+      <div class="stage term">
+        <div class="term-bar">
+          <span class="left"><span class="dots"><i></i><i></i><i></i></span><span class="now" id="now">rfp-agent</span></span>
+          <span class="ctrls">
+            <button class="ctrl" id="play" type="button" aria-label="Pause">
+              <svg class="i-pause" width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="2.6" height="9" rx=".6"/><rect x="7.4" y="1.5" width="2.6" height="9" rx=".6"/></svg>
+              <svg class="i-play" width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.6v8.8a.6.6 0 0 0 .9.5l7-4.4a.6.6 0 0 0 0-1L3.9 1.1a.6.6 0 0 0-.9.5Z"/></svg>
+            </button>
+            <button class="ctrl" id="restart" type="button" aria-label="Restart from step 1">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/></svg>
+            </button>
+          </span>
+        </div>
+        <div class="screen" id="screen" aria-live="off"></div>
+        <div class="timeline" id="timeline" aria-hidden="true"></div>
+        <p class="caption" id="caption"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
   <div class="wrap">
     <div class="feature">
       <div>
@@ -315,7 +386,7 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
-<section id="far">
+<section class="alt" id="far">
   <div class="wrap">
     <div class="center">
       <p class="eyebrow">03 · Check the FAR</p>
@@ -363,7 +434,7 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
-<section class="alt" id="results">
+<section id="results">
   <div class="wrap">
     <div class="center">
       <p class="eyebrow">Measured, not claimed</p>
@@ -397,7 +468,7 @@ footer a { color: var(--ink-2); }
   </div>
 </section>
 
-<section id="start">
+<section class="alt" id="start">
   <div class="wrap center">
     <p class="eyebrow">Quick start</p>
     <h2>Runs on <em>your laptop.</em></h2>
@@ -472,6 +543,126 @@ document.querySelectorAll(".copybtn").forEach(function (b) {
   });
   if (osLight.addEventListener) osLight.addEventListener("change", paint);
   paint();
+})();
+(function () {
+  // Each step: a command typed out, then its real output. Lines starting with "#" are narration, not output.
+  var P = "examples/atlanta_it_profile.toml";
+  var STEPS = [
+    { t: "Get the notices", d: "Every open notice, no API key", cap: "<b>SAM.gov publishes a daily file of every open notice.</b> It needs no API key; the optional API adds fresher data on top.",
+      lines: [["cmd", "uv run rfp-agent extract"], ["", "saved data/raw/ContractOpportunitiesFullCSV.csv <span class='dim'>(232 MB)</span>"]] },
+    { t: "Remove repeats", d: "15,171 open → 10,773 kept", cap: "<b>Every amendment is posted as a new notice</b> with the same solicitation number. Only the newest version of each is kept.",
+      lines: [["cmd", "uv run rfp-agent build"], ["", "{"], ["", "  \"duplicates_removed\": <span class='hi'>4398</span>,"], ["", "  \"open_saved\": <span class='hi'>10773</span>"], ["", "}"], ["c", "# 15,171 open notices · largest repeat: GSA Multiple Award Schedule, posted 60 times"]] },
+    { t: "Rank for your company", d: "Best fit first, 10+ days left", cap: "<b>Every open notice is scored for the company profile</b> and ranked best first. A close deadline never beats a better fit.",
+      lines: [["cmd", "uv run rfp-agent search --profile " + P + " --min-days-left 10"], ["c", "# 4,360 open notices with 10+ days left, ranked by fit"],
+        ["", "<span class='ok'>77</span>  Region 9 Help Desk IT Support Services   <span class='dim'>EPA   special notice</span>"],
+        ["", "<span class='ok'>77</span>  Utilization Management Software          <span class='dim'>VA    sources sought</span>"],
+        ["", "<span class='ok'>76</span>  Acquisition SI                           <span class='dim'>DoD   sources sought</span>"],
+        ["", "<span class='ok'>75</span>  NILE ISS 6 Engineering Services          <span class='dim'>Navy  solicitation</span>"],
+        ["", "<span class='ok'>75</span>  Fountainhead                             <span class='dim'>DOJ   sources sought</span>"]] },
+    { t: "Explain a score", d: "Five parts, each with a reason", cap: "<b>The score is rules, not a model:</b> the same notice always gets the same score, and every point has a reason a person can check.",
+      lines: [["cmd", "uv run rfp-agent score db8203e0… --profile " + P], ["", "<span class='hi'>NILE ISS 6 Engineering Services</span>   <span class='ok'>75 · strong · eligible</span>"],
+        ["", "naics      <span class='hi'>35</span>  NAICS 541512 is one of the firm's codes"], ["", "set_aside  <span class='hi'>25</span>  set aside for small_business, which the firm holds"],
+        ["", "keywords    <span class='hi'>0</span>  no profile keywords in title or description"], ["", "deadline   <span class='hi'>10</span>  20 days to respond (need 10)"], ["", "place       <span class='hi'>5</span>  no place of performance listed"]] },
+    { t: "Check the FAR", d: "Answers, or refuses", cap: "<b>Two calibrated gates decide whether the FAR covers a question.</b> When it doesn't, the tool refuses instead of guessing.",
+      lines: [["cmd", "uv run rfp-agent far \"When must a contracting officer set aside for small business?\""], ["", "<span class='ok'>answer allowed</span>  passed floor and margin gates"],
+        ["", "  0.840  19.502-1  Requirements for setting aside acquisitions"], ["", "  0.825  19.502-2  Total small business set-asides"], ["", " "],
+        ["cmd", "uv run rfp-agent far \"What is the per diem rate for lodging in Atlanta in 2026?\""], ["", "<span class='bad'>refused</span>  0.620 is below the 0.711 floor: the FAR likely does not cover this"],
+        ["", "  0.620  31.205-46  Travel costs <span class='dim'>(points to the travel rules, gives no rates)</span>"]] },
+    { t: "Write the brief", d: "GO / REVIEW / NO-GO", cap: "<b>The brief turns scores into decisions</b> and never says GO for a special notice. Its tables come only from tool results.",
+      lines: [["cmd", "uv run rfp-agent brief --profile " + P], ["", "<span class='hi'># Go/no-go brief: Peachtree Data Systems (example)</span>"],
+        ["", "<span class='warn'>REVIEW</span>  77  Region 9 Help Desk IT Support   <span class='dim'>special notice, not a normal solicitation</span>"],
+        ["", "<span class='ok'>GO    </span>  77  Utilization Management Software"], ["", "<span class='ok'>GO    </span>  76  Acquisition SI"],
+        ["", "<span class='ok'>GO    </span>  75  NILE ISS 6 Engineering Services"], ["", "<span class='ok'>GO    </span>  75  Fountainhead"],
+        ["", "<span class='dim'>FAR: small-business set-aside rules → covered (6.203, 19.502-1, 19.502-2)</span>"]] }
+  ];
+
+  var chapters = document.getElementById("chapters"), screen = document.getElementById("screen");
+  var now = document.getElementById("now"), caption = document.getElementById("caption");
+  var timeline = document.getElementById("timeline"), playBtn = document.getElementById("play");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var token = 0, paused = false, current = 0, started = false, finished = false;
+
+  STEPS.forEach(function (st, i) {
+    var li = document.createElement("li");
+    li.innerHTML = "<button class='chap' type='button'><span class='n'>0" + (i + 1) + "</span><span class='t'>" + st.t + "</span><span class='d'>" + st.d + "</span><span class='fill'></span></button>";
+    li.firstChild.addEventListener("click", function () { started = true; paused = false; run(i); });
+    chapters.appendChild(li);
+    timeline.appendChild(Object.assign(document.createElement("span"), { className: "seg", innerHTML: "<i></i>" }));
+  });
+  var chapBtns = chapters.querySelectorAll(".chap"), segs = timeline.querySelectorAll(".seg i");
+
+  function setPlayIcon() {
+    var playing = started && !paused && !finished;
+    playBtn.querySelector(".i-pause").style.display = playing ? "" : "none";
+    playBtn.querySelector(".i-play").style.display = playing ? "none" : "";
+    playBtn.setAttribute("aria-label", playing ? "Pause" : finished ? "Replay" : "Play");
+  }
+  function progress(i, frac) {
+    chapBtns.forEach(function (b, k) {
+      b.toggleAttribute("aria-current", k === i); if (k === i) b.setAttribute("aria-current", "step");
+      b.classList.toggle("done", k < i || (k === i && frac >= 1));
+      b.querySelector(".fill").style.width = (k < i ? 100 : k === i ? frac * 100 : 0) + "%";
+    });
+    segs.forEach(function (s, k) { s.style.width = (k < i ? 100 : k === i ? frac * 100 : 0) + "%"; });
+  }
+  function wait(ms, t) {  // pausable sleep; resolves early if a newer run starts
+    return new Promise(function (resolve) {
+      var left = ms, last = performance.now();
+      (function tick(n) {
+        if (t !== token) return resolve(false);
+        if (!paused) left -= n - last;
+        last = n;
+        if (left <= 0) resolve(true); else requestAnimationFrame(tick);
+      })(last);
+    });
+  }
+  function addLine(kind, html) {
+    var d = document.createElement("div"); d.className = "ln" + (kind === "c" ? " c" : "");
+    d.innerHTML = kind === "cmd" ? "<span class='p'>$ </span><span class='cmd'></span>" : html;
+    screen.appendChild(d); screen.scrollTop = screen.scrollHeight; return d;
+  }
+  function showStatic(i) {  // whole step at once (reduced motion)
+    screen.innerHTML = "";
+    STEPS[i].lines.forEach(function (l) { var d = addLine(l[0], l[1]); if (l[0] === "cmd") d.querySelector(".cmd").textContent = l[1]; });
+    now.textContent = STEPS[i].t; caption.innerHTML = STEPS[i].cap; progress(i, 1); current = i;
+  }
+  async function run(from) {
+    if (reduce) { showStatic(from); return; }
+    var t = ++token; finished = false; setPlayIcon();
+    for (var i = from; i < STEPS.length; i++) {
+      current = i; var st = STEPS[i]; screen.innerHTML = "";
+      now.textContent = "0" + (i + 1) + " · " + st.t; caption.innerHTML = st.cap; progress(i, 0);
+      for (var k = 0; k < st.lines.length; k++) {
+        var l = st.lines[k], d = addLine(l[0], l[1]);
+        if (l[0] === "cmd") {
+          var el = d.querySelector(".cmd"), caret = document.createElement("span"); caret.className = "caret"; d.appendChild(caret);
+          if (!(await wait(350, t))) return;
+          for (var c = 1; c <= l[1].length; c++) { el.textContent = l[1].slice(0, c); if (!(await wait(l[1].length > 60 ? 14 : 26, t))) return; }
+          if (!(await wait(420, t))) return; caret.remove();
+        } else if (!(await wait(130, t))) return;
+        progress(i, (k + 1) / st.lines.length);
+      }
+      if (!(await wait(i === STEPS.length - 1 ? 0 : 2600, t))) return;
+    }
+    finished = true; setPlayIcon();
+  }
+
+  playBtn.addEventListener("click", function () {
+    if (reduce) { showStatic((current + 1) % STEPS.length); return; }
+    if (!started || finished) { started = true; paused = false; run(finished ? 0 : current); return; }
+    paused = !paused; setPlayIcon();
+  });
+  document.getElementById("restart").addEventListener("click", function () { started = true; paused = false; run(0); });
+
+  if (reduce) { showStatic(0); playBtn.setAttribute("aria-label", "Next step"); return; }
+  progress(0, 0); now.textContent = "01 · " + STEPS[0].t; caption.innerHTML = STEPS[0].cap; setPlayIcon();
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      var visible = entries[0].isIntersecting;
+      if (visible && !started) { started = true; run(0); }
+      else if (started && !finished) { paused = !visible; setPlayIcon(); }  // pause while scrolled away
+    }, { threshold: 0.45 }).observe(document.getElementById("player"));
+  }
 })();
 </script>
 </body>
