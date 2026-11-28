@@ -158,8 +158,8 @@ Read this table with care:
   still passed: in tc-06 both invented a `profile_path` (`"company profile .toml"`,
   `"path/to/company/profile.toml"`; the case gives no path, so any value is a guess), and llama3.1:8b added `set_aside: "none"` to tc-03 and a guessed
   NAICS code to tc-04, which narrow the search in ways the user did not ask for.
-- 4 cases are marked `hand_review` (tc-07, rf-06, rf-07, fit-04). They pass, but the expected answer
-  is a judgment call that a person still needs to confirm.
+- 4 cases are judgment calls (`hand_review`: tc-07, rf-06, rf-07, fit-04). A person reviewed and agreed with
+  all 4 expected answers (`human_reviewed` in `evals/cases.jsonl`).
 
 **The full brief task is harder than the evals.** Same models, same profile:
 
